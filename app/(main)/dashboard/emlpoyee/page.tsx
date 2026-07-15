@@ -1,20 +1,12 @@
 import Link from "next/link";
-import { Trash2, Pencil } from "lucide-react";
 
-import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { buttonVariants } from "@/components/ui/button";
 import { verifySession } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
 import { employees } from "@/lib/db/schema";
 
-import { deleteEmployee } from "./actions";
+import { EmployeeFilters } from "./employee-filters";
+import { EmployeeTable } from "./employee-table";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +15,7 @@ export default async function EmployeePage() {
   const isAdmin = session.role === "admin";
 
   const rows = await db.select().from(employees).orderBy(employees.id);
+  const departments = [...new Set(rows.map((employee) => employee.department))].sort();
 
   return (
     <div className="flex flex-col gap-6">
@@ -38,57 +31,8 @@ export default async function EmployeePage() {
         )}
       </div>
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Email</TableHead>
-            <TableHead>Position</TableHead>
-            <TableHead>Department</TableHead>
-            {isAdmin && <TableHead className="text-right">Actions</TableHead>}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.length === 0 && (
-            <TableRow>
-              <TableCell
-                colSpan={isAdmin ? 5 : 4}
-                className="text-center text-muted-foreground"
-              >
-                No employees yet.
-              </TableCell>
-            </TableRow>
-          )}
-          {rows.map((employee) => (
-            <TableRow key={employee.id}>
-              <TableCell>
-                {employee.firstName} {employee.lastName}
-              </TableCell>
-              <TableCell>{employee.email}</TableCell>
-              <TableCell>{employee.position}</TableCell>
-              <TableCell>{employee.department}</TableCell>
-              {isAdmin && (
-                <TableCell className="text-right">
-                  <div className="flex justify-end gap-2">
-                    <Link
-                      href={`/dashboard/emlpoyee/${employee.id}/edit`}
-                      className={buttonVariants({ size: "icon-sm", variant: "outline" })}
-                    >
-                      <Pencil />
-                    </Link>
-                    <form action={deleteEmployee}>
-                      <input type="hidden" name="id" value={employee.id} />
-                      <Button type="submit" size="icon-sm" variant="destructive">
-                        <Trash2 />
-                      </Button>
-                    </form>
-                  </div>
-                </TableCell>
-              )}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <EmployeeFilters departments={departments} />
+      <EmployeeTable employees={rows} isAdmin={isAdmin} />
     </div>
   );
 }
