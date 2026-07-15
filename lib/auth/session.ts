@@ -21,6 +21,7 @@ export type SessionPayload = {
   role: User["role"];
   name: string;
   email: string;
+  avatarUrl: string | null;
 };
 
 export async function encryptSession(payload: SessionPayload) {

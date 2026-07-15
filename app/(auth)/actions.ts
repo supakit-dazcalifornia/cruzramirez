@@ -4,10 +4,19 @@ import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { verifySession } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { createSession, deleteSession } from "@/lib/auth/session";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
+
+const avatarUrlSchema = z
+  .string()
+  .trim()
+  .url("Enter a valid URL")
+  .max(2048)
+  .optional()
+  .or(z.literal(""));
 
 const registerSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters"),
@@ -17,6 +26,7 @@ const registerSchema = z.object({
     .min(8, "Password must be at least 8 characters")
     .regex(/[a-zA-Z]/, "Password must contain a letter")
     .regex(/[0-9]/, "Password must contain a number"),
+  avatarUrl: avatarUrlSchema,
 });
 
 const loginSchema = z.object({
@@ -37,6 +47,7 @@ export async function registerAction(
     name: formData.get("name"),
     email: formData.get("email"),
     password: formData.get("password"),
+    avatarUrl: formData.get("avatarUrl"),
   });
 
   if (!parsed.success) {
@@ -50,7 +61,7 @@ export async function registerAction(
     };
   }
 
-  const { name, email, password } = parsed.data;
+  const { name, email, password, avatarUrl } = parsed.data;
 
   const [existing] = await db
     .select({ id: users.id })
@@ -69,14 +80,15 @@ export async function registerAction(
 
   const [user] = await db
     .insert(users)
-    .values({ name, email, passwordHash, role })
-    .returning({ id: users.id, name: users.name, email: users.email, role: users.role });
+    .values({ name, email, passwordHash, role, avatarUrl: avatarUrl || null })
+    .returning();
 
   await createSession({
     userId: user.id,
     role: user.role,
     name: user.name,
     email: user.email,
+    avatarUrl: user.avatarUrl,
   });
 
   redirect("/dashboard");
@@ -115,6 +127,7 @@ export async function loginAction(
     role: user.role,
     name: user.name,
     email: user.email,
+    avatarUrl: user.avatarUrl,
   });
 
   redirect("/dashboard");
@@ -123,4 +136,39 @@ export async function loginAction(
 export async function logoutAction() {
   await deleteSession();
   redirect("/login");
+}
+
+export type AvatarFormState = {
+  error?: string;
+  message?: string;
+};
+
+export async function updateAvatarAction(
+  _prevState: AvatarFormState,
+  formData: FormData
+): Promise<AvatarFormState> {
+  const session = await verifySession();
+
+  const parsed = avatarUrlSchema.safeParse(formData.get("avatarUrl"));
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Enter a valid URL" };
+  }
+
+  const avatarUrl = parsed.data || null;
+
+  const [user] = await db
+    .update(users)
+    .set({ avatarUrl })
+    .where(eq(users.id, session.userId))
+    .returning();
+
+  await createSession({
+    userId: user.id,
+    role: user.role,
+    name: user.name,
+    email: user.email,
+    avatarUrl: user.avatarUrl,
+  });
+
+  return { message: "Avatar updated." };
 }

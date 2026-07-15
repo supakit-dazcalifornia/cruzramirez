@@ -1,10 +1,17 @@
 import Link from "next/link";
 import { Bell, Search } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { verifySession } from "@/lib/auth/dal";
 
 export default async function NavBar() {
   const session = await verifySession();
+  const initials = session.name
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <header className="sticky top-0 z-50 flex h-16 items-center justify-between border-b bg-background px-6">
@@ -39,7 +46,13 @@ export default async function NavBar() {
           <Bell className="h-5 w-5" />
         </Button>
 
-        <span className="text-sm font-medium">{session.name}</span>
+        <div className="flex items-center gap-2">
+          <Avatar size="sm">
+            <AvatarImage src={session.avatarUrl ?? undefined} alt={session.name} />
+            <AvatarFallback>{initials}</AvatarFallback>
+          </Avatar>
+          <span className="text-sm font-medium">{session.name}</span>
+        </div>
       </div>
     </header>
   );

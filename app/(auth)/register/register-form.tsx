@@ -46,6 +46,20 @@ export function RegisterForm() {
         )}
       </div>
 
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="avatarUrl">Avatar URL (optional)</Label>
+        <Input
+          id="avatarUrl"
+          name="avatarUrl"
+          type="url"
+          placeholder="https://example.com/avatar.png"
+          aria-invalid={!!state.errors?.avatarUrl}
+        />
+        {state.errors?.avatarUrl && (
+          <p className="text-xs text-destructive">{state.errors.avatarUrl}</p>
+        )}
+      </div>
+
       {state.message && <p className="text-sm text-destructive">{state.message}</p>}
 
       <Button type="submit" disabled={pending}>
